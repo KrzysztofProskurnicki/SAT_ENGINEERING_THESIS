@@ -56,12 +56,10 @@ def narysuj_wykresy_z_pliku(nazwa_pliku="historia_treningu.json", nazwa_wykresu=
 
 
 class EarlyStopping:
-    """
-    Zatrzymuje trening, gdy strata walidacyjna przestaje się poprawiać.
-    """
-    def __init__(self, patience=5, min_delta=0.0):
-        self.patience = patience      # ile epok bez poprawy tolerujemy
-        self.min_delta = min_delta    # minimalna zmiana uznawana za poprawę
+
+    def __init__(self, patience=8, min_delta=0.001):
+        self.patience = patience
+        self.min_delta = min_delta
         self.counter = 0
         self.best_loss = None
         self.early_stop = False
