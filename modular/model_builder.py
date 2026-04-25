@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 
 class SatelliteCNN(nn.Module):
-    def __init__(self, num_classes):
+    def __init__(self, num_classes, dropout_rate=0.25):
         super(SatelliteCNN, self).__init__()
 
         #Filtry konwolucyjne
@@ -13,6 +13,10 @@ class SatelliteCNN(nn.Module):
         # Zmniejszanie obrazu (Pooling)
         self.pool = nn.MaxPool2d(kernel_size=2, stride=2)
 
+        # Regularyzacja Dropout
+        self.dropout_conv = nn.Dropout2d(p=dropout_rate)        # po warstwach konwolucyjnych
+        self.dropout_fc = nn.Dropout(p=dropout_rate * 2)        # przed warstwą wyjściową (0.5)
+
         # Warstwy decyzyjne
         # Po 3 operacjach pooling na obrazie 64x64, jego rozmiar spada do 8x8.
         self.fc1 = nn.Linear(64 * 8 * 8, 64)
@@ -21,13 +25,13 @@ class SatelliteCNN(nn.Module):
         self.relu = nn.ReLU()
 
     def forward(self, x):
-        x = self.relu(self.relu(self.conv1(x)))
-        x = self.relu(self.relu(self.conv2(x)))
-        x = self.relu(self.relu(self.conv3(x)))
+        x = self.dropout_conv(self.pool(self.relu(self.conv1(x))))
+        x = self.dropout_conv(self.pool(self.relu(self.conv2(x))))
+        x = self.dropout_conv(self.pool(self.relu(self.conv3(x))))
 
         x = torch.flatten(x, 1)
 
-        x = self.relu(self.fc1(x))
+        x = self.dropout_fc(self.relu(self.fc1(x)))
         x = self.fc2(x)
 
         return x

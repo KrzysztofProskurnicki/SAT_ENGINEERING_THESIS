@@ -1,10 +1,12 @@
+import os
 import torch
 import torch.nn as nn
 import torch.optim as optim
 
 import data_setup
 import model_builder
-
+import engine
+from utils import zapisz_historie, narysuj_wykresy_z_pliku, EarlyStopping
 
 # ==========================================
 # 1. USTAWIENIA I URZĄDZENIE
@@ -12,38 +14,63 @@ import model_builder
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Używane urządzenie do treningu: {device}")
 
-base_image_dir = "../data"
+# Ścieżka bazowa projektu (folder SAT/)
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+base_image_dir = os.path.join(BASE_DIR, "data")
 batch_size = 32
-liczba_klas = 10
-epoki = 10
+class_number = 10
+epochs = 30
 
 # ==========================================
 # 2. PRZYGOTOWANIE DANYCH
 # ==========================================
 print("\nŁadowanie danych...")
 train_loader, test_loader, validation_loader = data_setup.create_dataloaders(
-    train_csv="../train.csv",
-    test_csv="../test.csv",
-    validation_csv="../validation.csv",
+    train_csv=os.path.join(BASE_DIR, "train_medium.csv"),
+    test_csv=os.path.join(BASE_DIR, "test_medium.csv"),
+    validation_csv=os.path.join(BASE_DIR, "validation_medium.csv"),
     img_dir=base_image_dir,
     batch_size=batch_size
 )
 
 # ==========================================
-# 2.5 WIZUALNA WERYFIKACJA DANYCH
-# ==========================================
-print("\n--- GENEROWANIE PODGLĄDU ZDJĘĆ ---")
-
-
-# ==========================================
 # 3. BUDOWA MODELU
 # ==========================================
-print("Budowanie modelu...")
-# Zamiast definiować klasę tutaj, używamy tej z pliku model_builder.py
-model = model_builder.SatelliteCNN(num_classes=liczba_klas).to(device)
+print("\nBudowanie modelu...")
+model = model_builder.SatelliteCNN(num_classes=class_number).to(device)
 
-# Funkcja straty i optymalizator pozostają bez zmian
 criterion = nn.CrossEntropyLoss()
 optimizer = optim.Adam(model.parameters(), lr=0.001)
 
+# ==========================================
+# 4. TRENING I EWALUACJA
+# ==========================================
+# Mechanizm Early Stopping (zatrzymanie gdy brak poprawy przez 5 epok)
+early_stopping = EarlyStopping(patience=5, min_delta=0.0)
 
+# Wywołujemy główną funkcję z engine.py, która automatycznie wszystko obsłuży!
+historia_nauki = engine.train(
+    model=model,
+    train_loader=train_loader,
+    val_loader=validation_loader,
+    loss_fn=criterion,
+    optimizer=optimizer,
+    epochs = epochs,
+    device=device,
+    early_stopping=early_stopping
+)
+
+# ==========================================
+# 5. OSTATECZNY TEST (Na danych, których model nigdy nie widział)
+# ==========================================
+print("\n--- TESTOWANIE MODELU NA ZBIORZE TESTOWYM ---")
+test_loss, test_acc = engine.test_step(model, test_loader, criterion, device)
+print(f"Ostateczny wynik modelu: Strata: {test_loss:.4f} | Dokładność: {test_acc:.2f}%")
+
+print("\nZapisywanie historii do pliku...")
+zapisz_historie(historia_nauki, os.path.join(BASE_DIR, "results", "wyniki_mojego_modelu.json"))
+narysuj_wykresy_z_pliku(os.path.join(BASE_DIR, "results", "wyniki_mojego_modelu.json"), os.path.join(BASE_DIR, "results", "wykres_finalny.png"))
+
+torch.save(model.state_dict(), os.path.join(BASE_DIR, "results", "model_satelite.pth"))
+print("[OK] Model zapisany do pliku model_satelite.pth")
