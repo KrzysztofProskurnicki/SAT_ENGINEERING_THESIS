@@ -1,4 +1,5 @@
 import torch
+from datetime import datetime
 
 def train_step(model, dataloader, loss_fn, optimizer, device):
     model.train()
@@ -51,13 +52,18 @@ def test_step(model, dataloader, loss_fn, device):
     return validation_step(model, dataloader, loss_fn, device)
 
 def train(model, train_loader, val_loader, loss_fn, optimizer, epochs, device, early_stopping=None, scheduler=None, save_path=None):
-    historia = {
+    history = {
         'train_loss': [], 'train_acc': [],
         'val_loss': [], 'val_acc': [],
-        'lr': []
+        'lr': [],
+        'time_start': None, 'time_end': None
     }
     
     best_val_loss = float('inf')
+
+    time_start = datetime.now()
+    history['time_start'] = time_start.strftime("%Y-%m-%d %H:%M:%S")
+    print(f"\n[INFO] Trening rozpoczęty: {history['time_start']}")
 
     for epoch in range(epochs):
         train_loss, train_accuracy = train_step(model, train_loader, loss_fn, optimizer, device)
@@ -67,21 +73,21 @@ def train(model, train_loader, val_loader, loss_fn, optimizer, epochs, device, e
         current_lr = optimizer.param_groups[0]['lr']
 
         print(f"Epoka [{epoch + 1}/{epochs}] | "
-              f"Trening - Strata: {train_loss:.4f}, Dokładność: {train_accuracy:.2f}% | "
-              f"Walidacja - Strata: {val_loss:.4f}, Dokładność: {val_accuracy:.2f}% | "
+              f"Training - Loss: {train_loss:.4f}, Accuracy: {train_accuracy:.2f}% | "
+              f"Validation - Loss: {val_loss:.4f}, Accuracy: {val_accuracy:.2f}% | "
               f"LR: {current_lr:.6f}")
               
         if val_loss < best_val_loss:
             best_val_loss = val_loss
             if save_path:
                 torch.save(model.state_dict(), save_path)
-                print(f"[OK] Zapisano nowy najlepszy model (Strata: {best_val_loss:.4f})")
+                print(f"[OK] Zapisano nowy najlepszy model (Loss: {best_val_loss:.4f})")
 
-        historia['train_loss'].append(train_loss)
-        historia['train_acc'].append(train_accuracy)
-        historia['val_loss'].append(val_loss)
-        historia['val_acc'].append(val_accuracy)
-        historia['lr'].append(current_lr)
+        history['train_loss'].append(train_loss)
+        history['train_acc'].append(train_accuracy)
+        history['val_loss'].append(val_loss)
+        history['val_acc'].append(val_accuracy)
+        history['lr'].append(current_lr)
 
         # Aktualizuj Learning Rate
         if scheduler is not None:
@@ -93,5 +99,10 @@ def train(model, train_loader, val_loader, loss_fn, optimizer, epochs, device, e
             if early_stopping.early_stop:
                 break
 
+    time_end = datetime.now()
+    history['time_end'] = time_end.strftime("%Y-%m-%d %H:%M:%S")
+    duration = time_end - time_start
+    print(f"\n[INFO] Trening zakończony: {history['time_end']}")
+    print(f"[INFO] Całkowity czas treningu: {duration}")
     print("Trening zakończony pomyślnie!")
-    return historia
+    return history

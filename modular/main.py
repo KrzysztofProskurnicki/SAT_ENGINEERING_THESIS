@@ -6,7 +6,10 @@ import torch.optim as optim
 import data_setup
 import model_builder
 import engine
-from utils import zapisz_historie, narysuj_wykresy_z_pliku, EarlyStopping
+from utils import (
+    save_history, draw_chart_from_file, EarlyStopping,
+    draw_confusion_matrix, draw_sample_predictions
+)
 
 # ==========================================
 # 1. USTAWIENIA I URZĄDZENIE
@@ -14,7 +17,6 @@ from utils import zapisz_historie, narysuj_wykresy_z_pliku, EarlyStopping
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Używane urządzenie do treningu: {device}")
 
-# Ścieżka bazowa projektu (folder SAT/)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 base_image_dir = os.path.join(BASE_DIR, "data")
@@ -22,14 +24,19 @@ batch_size = 32
 class_number = 10
 epochs = 100
 
+class_names = [
+    "AnnualCrop", "Forest", "HerbaceousVegetation", "Highway", "Industrial",
+    "Pasture", "PermanentCrop", "Residential", "River", "SeaLake"
+]
+
 # ==========================================
 # 2. PRZYGOTOWANIE DANYCH
 # ==========================================
 print("\nŁadowanie danych...")
 train_loader, test_loader, validation_loader = data_setup.create_dataloaders(
-    train_csv=os.path.join(BASE_DIR, "train_medium.csv"),
-    test_csv=os.path.join(BASE_DIR, "test_medium.csv"),
-    validation_csv=os.path.join(BASE_DIR, "validation_medium.csv"),
+    train_csv=os.path.join(BASE_DIR, "train.csv"),
+    test_csv=os.path.join(BASE_DIR, "test.csv"),
+    validation_csv=os.path.join(BASE_DIR, "validation.csv"),
     img_dir=base_image_dir,
     batch_size=batch_size
 )
@@ -57,7 +64,7 @@ scheduler = optim.lr_scheduler.ReduceLROnPlateau(
 early_stopping = EarlyStopping(patience=8, min_delta=0.001)
 model_save_path = os.path.join(BASE_DIR, "results", "model_satelite.pth")
 
-historia_nauki = engine.train(
+learning_history = engine.train(
     model=model,
     train_loader=train_loader,
     val_loader=validation_loader,
@@ -81,5 +88,12 @@ test_loss, test_acc = engine.test_step(model, test_loader, criterion, device)
 print(f"Ostateczny wynik modelu: Strata: {test_loss:.4f} | Dokładność: {test_acc:.2f}%")
 
 print("\nZapisywanie historii do pliku...")
-zapisz_historie(historia_nauki, os.path.join(BASE_DIR, "results", "wyniki_mojego_modelu.json"))
-narysuj_wykresy_z_pliku(os.path.join(BASE_DIR, "results", "wyniki_mojego_modelu.json"), os.path.join(BASE_DIR, "results", "wykres_finalny.png"))
+save_history(learning_history, os.path.join(BASE_DIR, "results", "wyniki_mojego_modelu.json"))
+draw_chart_from_file(os.path.join(BASE_DIR, "results", "wyniki_mojego_modelu.json"), os.path.join(BASE_DIR, "results", "wykres_finalny.png"))
+
+results_dir = os.path.join(BASE_DIR, "results")
+
+print("\nGenerowanie macierzy pomyłek...")
+draw_confusion_matrix(model, test_loader, class_names, device, save_path=os.path.join(results_dir, "confusion_matrix.png"))
+print("\nGenerowanie siatki przykładowych predykcji...")
+draw_sample_predictions(model, test_loader, class_names, device, save_path=os.path.join(results_dir, "sample_predictions.png"))
