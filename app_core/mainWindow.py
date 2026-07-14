@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
     QWidget,
+    QScrollArea,
 )
 import sys
 
@@ -35,8 +36,14 @@ class MainWindow(QMainWindow):
     # --- building UI ---
 
     def _setup_ui(self) -> None:
-        self._central_widget = QWidget(self)
-        self.setCentralWidget(self._central_widget)
+        self._scroll = QScrollArea()
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self._scroll.setWidgetResizable(True)
+        self.setCentralWidget(self._scroll)
+
+        self._central_widget = QWidget()
+        self._scroll.setWidget(self._central_widget)
 
         self._main_layout = QVBoxLayout(self._central_widget)
 
@@ -44,6 +51,7 @@ class MainWindow(QMainWindow):
         self._build_image_bar()
         self._build_button_bar()
         self._build_lower_bar()
+
 
     def _build_top_bar(self) -> None:
         self._top_bar = QWidget()
@@ -101,6 +109,7 @@ class MainWindow(QMainWindow):
     def _build_button_bar(self) -> None:
         self._button_bar = QWidget()
         self._button_bar.setObjectName("ButtonBar")
+        self._button_bar.setMaximumSize(screen_geometry.size())
 
         button_layout = QHBoxLayout(self._button_bar)
         button_layout.setContentsMargins(0, 0, 0, 0)
@@ -126,17 +135,29 @@ class MainWindow(QMainWindow):
     def _build_lower_bar(self) -> None:
         self._lower_bar = QWidget()
         self._lower_bar.setObjectName("LowerBar")
+        self._lower_bar.setMaximumSize(screen_geometry.size())
 
         lower_layout = QHBoxLayout(self._lower_bar)
         lower_layout.setSpacing(12)
 
-        self._left_column = QVBoxLayout()
-        self._right_column = QVBoxLayout()
+        self._left_column = QWidget()
+        self._left_column.setObjectName("LeftColumn")
+        self._left_column_layout = QVBoxLayout(self._left_column)
 
-        lower_layout.addLayout(self._left_column)
-        lower_layout.addLayout(self._right_column)
+        self._right_column = QWidget()
+        self._right_column.setObjectName("RightColumn")
+        self._right_column_layout = QVBoxLayout(self._right_column)
+
+        self._legend_title = QLabel("LEGEND")
+        self._legend_title.setObjectName("LegendTitle")
+        self._right_column_layout.setAlignment(Qt.AlignmentFlag.AlignCenter.AlignTop)
+        self._right_column_layout.addWidget(self._legend_title)
+
+        lower_layout.addWidget(self._left_column)
+        lower_layout.addWidget(self._right_column)
 
         self._main_layout.addWidget(self._lower_bar)
+
 
     # --- events ---
 
@@ -188,6 +209,8 @@ class MainWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    screen = app.primaryScreen()
+    screen_geometry = screen.availableGeometry()
     window = MainWindow()
     window.show()
     sys.exit(app.exec())
