@@ -1,0 +1,130 @@
+/* ============================================================
+   Global
+   ============================================================ */
+QMainWindow {
+    background-color: #0B0F1A;
+}
+
+QWidget {
+    background-color: #0B0F1A;
+    color: #E2E8F0;
+    font-family: "Segoe UI", sans-serif;
+    font-size: 14px;
+}
+
+/* ============================================================
+   TopBar
+   ============================================================ */
+#TopBar {
+    background-color: #0B0F1A;
+    min-height: 72px;
+    max-height: 72px;
+    padding: 0 8px;
+    border-bottom: 1px solid #1E293B;
+}
+
+/* ============================================================
+   ImageBar
+   ============================================================ */
+#ImageBar {
+    background-color: #111827;
+    border: 1px solid #1E2D3D;
+    border-radius: 14px;
+}
+
+#ImagePreview {
+    background-color: transparent;
+    border: none;
+}
+
+#PlaceholderIcon {
+    background-color: transparent;
+    padding-top: 48px;
+    padding-bottom: 16px;
+}
+
+#PlaceholderTitle {
+    background-color: transparent;
+    color: #E2E8F0;
+    font-size: 17px;
+    font-weight: 600;
+    padding-bottom: 6px;
+}
+
+#PlaceholderSub {
+    background-color: transparent;
+    color: #64748B;
+    font-size: 13px;
+    padding-bottom: 48px;
+}
+
+/* ============================================================
+   ButtonBar
+   ============================================================ */
+#ButtonBar {
+    background-color: transparent;
+    min-height: 58px;
+    max-height: 58px;
+}
+
+/* ============================================================
+   Upload button  (left, primary blue)
+   ============================================================ */
+#BtnLoad {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 22px;
+    font-size: 14px;
+    font-weight: bold;
+    min-width: 148px;
+}
+
+#BtnLoad:hover {
+    background-color: #1D4ED8;
+}
+
+#BtnLoad:pressed {
+    background-color: #1E40AF;
+}
+
+/* ============================================================
+   Save button  (right, secondary dark)
+   ============================================================ */
+#BtnSave {
+    background-color: #1E293B;
+    color: #94A3B8;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px 22px;
+    font-size: 14px;
+    font-weight: bold;
+    min-width: 148px;
+}
+
+#BtnSave:hover {
+    background-color: #243347;
+    color: #E2E8F0;
+    border-color: #4B6280;
+}
+
+#BtnSave:pressed {
+    background-color: #1a2635;
+}
+
+/* ============================================================
+   Status label
+   ============================================================ */
+#StatusLabel {
+    color: #64748B;
+    font-size: 13px;
+    background-color: transparent;
+}
+
+/* ============================================================
+   LowerBar
+   ============================================================ */
+#LowerBar {
+    background-color: transparent;
+}
