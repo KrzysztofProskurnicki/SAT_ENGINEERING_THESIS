@@ -17,12 +17,13 @@ from utils import (
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Używane urządzenie do treningu: {device}")
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-base_image_dir = os.path.join(BASE_DIR, "data")
+base_image_dir = os.path.join(base_dir, "data")
 batch_size = 32
 class_number = 10
 epochs = 100
+patience = 12
 
 class_names = [
     "AnnualCrop", "Forest", "HerbaceousVegetation", "Highway", "Industrial",
@@ -34,9 +35,9 @@ class_names = [
 # ==========================================
 print("\nŁadowanie danych...")
 train_loader, test_loader, validation_loader = data_setup.create_dataloaders(
-    train_csv=os.path.join(BASE_DIR, "train.csv"),
-    test_csv=os.path.join(BASE_DIR, "test.csv"),
-    validation_csv=os.path.join(BASE_DIR, "validation.csv"),
+    train_csv=os.path.join(base_dir, "train.csv"),
+    test_csv=os.path.join(base_dir, "test.csv"),
+    validation_csv=os.path.join(base_dir, "validation.csv"),
     img_dir=base_image_dir,
     batch_size=batch_size
 )
@@ -61,8 +62,8 @@ scheduler = optim.lr_scheduler.ReduceLROnPlateau(
 # ==========================================
 # 4. TRENING I EWALUACJA
 # ==========================================
-early_stopping = EarlyStopping(patience=8, min_delta=0.001)
-model_save_path = os.path.join(BASE_DIR, "results", "model_satelite.pth")
+early_stopping = EarlyStopping(patience, min_delta=0.001)
+model_save_path = os.path.join(base_dir, "results", "model_satelite.pth")
 
 learning_history = engine.train(
     model=model,
@@ -88,10 +89,10 @@ test_loss, test_acc = engine.test_step(model, test_loader, criterion, device)
 print(f"Ostateczny wynik modelu: Strata: {test_loss:.4f} | Dokładność: {test_acc:.2f}%")
 
 print("\nZapisywanie historii do pliku...")
-save_history(learning_history, os.path.join(BASE_DIR, "results", "wyniki_mojego_modelu.json"))
-draw_chart_from_file(os.path.join(BASE_DIR, "results", "wyniki_mojego_modelu.json"), os.path.join(BASE_DIR, "results", "wykres_finalny.png"))
+save_history(learning_history, os.path.join(base_dir, "results", "wyniki_mojego_modelu.json"))
+draw_chart_from_file(os.path.join(base_dir, "results", "wyniki_mojego_modelu.json"), os.path.join(base_dir, "results", "wykres_finalny.png"))
 
-results_dir = os.path.join(BASE_DIR, "results")
+results_dir = os.path.join(base_dir, "results")
 
 print("\nGenerowanie macierzy pomyłek...")
 draw_confusion_matrix(model, test_loader, class_names, device, save_path=os.path.join(results_dir, "confusion_matrix.png"))

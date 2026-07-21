@@ -4,8 +4,9 @@ import torch
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from sklearn.metrics import confusion_matrix, classification_report
+from sklearn.metrics import confusion_matrix
 
+patience = 12
 
 def save_history(history, file_name="historia_treningu.json"):
     with open(file_name, 'w', encoding='utf-8') as file:
@@ -125,7 +126,7 @@ def draw_sample_predictions(model, dataloader, class_names, device, save_path="s
 
 class EarlyStopping:
 
-    def __init__(self, patience=8, min_delta=0.001):
+    def __init__(self, patience, min_delta=0.001):
         self.patience = patience
         self.min_delta = min_delta
         self.counter = 0

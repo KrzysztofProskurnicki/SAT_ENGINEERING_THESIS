@@ -30,7 +30,8 @@ class SatelliteDataSet(Dataset):
         return img, label
 
 def create_dataloaders(train_csv, test_csv, validation_csv, img_dir, batch_size):
-    transformations = transforms.Compose([ transforms.ToTensor()])
+    transformations = transforms.Compose([ transforms.ToTensor(), transforms.Normalize(mean=[0.3444, 0.3803, 0.4078], std=[0.091, 0.065, 0.055])])
+
 
     train_dataset = SatelliteDataSet(csv_file = train_csv, img_dir = img_dir, transform = transformations)
     test_dataset = SatelliteDataSet(csv_file = test_csv, img_dir = img_dir, transform = transformations)
