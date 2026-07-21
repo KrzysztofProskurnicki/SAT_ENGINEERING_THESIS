@@ -2,6 +2,9 @@
 
 This project is an engineering thesis focused on the classification and analysis of satellite imagery using Deep Learning. It features a custom Convolutional Neural Network (CNN) built in PyTorch to classify satellite images into 10 distinct land cover categories. The project also provides a modern graphical user interface (GUI) built with PySide6, allowing users to upload large satellite images, slice them into patches, and visualize the model's predictions with an interactive color-coded overlay.
 
+#MODEL CAN ONLY PREDICT FROM EUROSAT II IMAGES#
+#The upcoming update will provide predictions based on Google Earth screenshots#
+
 ## Key Features
 
 * **Deep Learning Model (PyTorch):** A custom CNN architecture (`SatelliteCNN`) with 4 convolutional blocks designed for efficient and accurate image classification.
