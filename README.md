@@ -1,79 +1,92 @@
-# Satellite Image Classification & Analysis Tool (Engineering Thesis)
+# Satellite Image Classification & Analysis Tool
 
-This project is an engineering thesis focused on the classification and analysis of satellite imagery using Deep Learning. It features a custom Convolutional Neural Network (CNN) built in PyTorch to classify satellite images into 10 distinct land cover categories. The project also provides a modern graphical user interface (GUI) built with PySide6, allowing users to upload large satellite images, slice them into patches, and visualize the model's predictions with an interactive color-coded overlay.
+This engineering thesis project classifies land cover in RGB satellite imagery using a four-block PyTorch convolutional network trained on EuroSAT. The desktop application, **Satellite Image Object Pointer**, assigns one of ten classes to each complete 64 × 64 pixel patch.
 
-#MODEL CAN ONLY PREDICT FROM EUROSAT II IMAGES#
-#The upcoming update will provide predictions based on Google Earth screenshots#
+## Use the Windows application
 
-## Key Features
+Double-click `dist/SatelliteClassifier.exe` if you have the Windows x64 build. The executable includes Python, the trained model and its class map. To use it on another Windows x64 computer, copy the single file. Startup can take a moment while it extracts its libraries.
 
-* **Deep Learning Model (PyTorch):** A custom CNN architecture (`SatelliteCNN`) with 4 convolutional blocks designed for efficient and accurate image classification.
-* **10 Land Cover Classes:** Capable of predicting the following classes: AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River, and SeaLake.
-* **Desktop GUI Application (PySide6):** A sleek, responsive desktop application for analyzing large satellite images.
-* **Automated Image Slicing:** Automatically divides large input images into smaller 64x64 patches for localized model inference.
-* **Visual Overlays & Minimap:** Renders color-coded overlays on the original image corresponding to predicted classes, along with a minimap and a statistical legend.
-* **Robust Training Pipeline:** Comprehensive training script with support for learning rate scheduling (`ReduceLROnPlateau`), early stopping, and performance tracking (accuracy, loss, confusion matrix generation).
+1. Click **Upload Picture** and select a PNG, JPEG, BMP or TIFF image at least 64 pixels wide and high. The application processes non-overlapping patches. Partial patches along the right or bottom edge keep their original pixels.
+2. Use the coloured overlay and minimap to locate predicted classes. The legend shows each class's patch count and share of all classified patches. Hover over a patch to see its class and prediction confidence.
+3. Click **Save Picture** to export the overlay as a PNG. The exported image displays the confidence rounded to a whole percentage inside each classified patch.
 
-## Project Structure
+## Run from source
 
-```text
-SAT_ENGINEERING_THESIS/
-│
-├── app_core/                   # GUI Application Module
-│   ├── mainWindow.py           # Main PySide6 window and UI logic
-│   ├── photoSlicer.py          # Utilities for slicing large images into patches
-│   ├── style.qss               # Stylesheet for the GUI
-│   └── utils/                  # UI assets (icons, placeholders, etc.)
-│
-├── modular/                    # Deep Learning Model & Training Module
-│   ├── main.py                 # Main training script (data setup, model training, evaluation)
-│   ├── model_builder.py        # PyTorch definition of the SatelliteCNN architecture
-│   ├── data_setup.py           # Data loaders and dataset preparation
-│   ├── engine.py               # Core training and testing loops
-│   ├── predict.py              # Inference logic for the GUI application
-│   └── utils.py                # Helper functions for plots, confusion matrices, etc.
-│
-├── data/                       # Directory for dataset
-│   └── label_map.json          # Mapping of class indices to names
-│
-├── results/                    # Output directory for saved models and plots
-│   ├── model_satelite.pth      # Best saved model weights
-│   └── *.png / *.json          # Confusion matrices, prediction samples, and learning history
-│
-├── train.csv                   # Training dataset metadata
-├── validation.csv              # Validation dataset metadata
-└── test.csv                    # Test dataset metadata
+The commands below use PowerShell in the project root. The project was tested with 64-bit Python 3.11 on Windows. The application and training script use CUDA when available through PyTorch and otherwise run on the CPU.
+
+For a new checkout, use a Python 3.11 interpreter to create the virtual environment. If the project already has a working `.venv`, skip the first command.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Requirements
+The GUI reads two files relative to the project root. Place the trained `SatelliteCNN` weights in `results/model_satelite.pth`, or generate them with the training command below. Place the matching class map in `data/label_map.json`. For the supplied EuroSAT split, the file contains the following mapping.
 
-The project uses Python and relies on the following key libraries:
-* `torch` / `torchvision` (PyTorch for deep learning)
-* `PySide6` (For the GUI application)
-* `Pillow` (For image processing)
-* `matplotlib` (For generating training plots and confusion matrices)
-* `pandas` / `numpy` (For data manipulation)
-
-## Usage
-
-### 1. Training the Model
-To train the model from scratch, run the `main.py` script inside the `modular` folder from the project root:
-```bash
-python modular/main.py
+```json
+{
+  "AnnualCrop": 0,
+  "Forest": 1,
+  "HerbaceousVegetation": 2,
+  "Highway": 3,
+  "Industrial": 4,
+  "Pasture": 5,
+  "PermanentCrop": 6,
+  "Residential": 7,
+  "River": 8,
+  "SeaLake": 9
+}
 ```
-This script will:
-- Load the dataset using the CSV files (`train.csv`, `validation.csv`, `test.csv`).
-- Train the `SatelliteCNN` model.
-- Generate performance graphs, a confusion matrix, and save the best model weights (`model_satelite.pth`) into the `results/` directory.
 
-### 2. Running the GUI Application
-To launch the "Satellite Image Object Pointer" application, run:
-```bash
-python app_core/mainWindow.py
+Make the project root available to Python so the GUI can import `model_training.predict`, then launch the application.
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+.\.venv\Scripts\python.exe app_core\mainWindow.py
 ```
-1. Click **Upload Picture** to select a large satellite image.
-2. The application will slice the image and run the pre-trained model on each patch.
-3. A color-coded overlay will be displayed over the image, showing the predicted land cover types along with a summary legend and a minimap.
+
+## Train and evaluate the model
+
+Place the EuroSAT RGB images under `data/` in their class folders, for example `data/Forest/Forest_1.jpg`. The loader reads the relative image path from `Filename` and the integer class index from `Label`. The supplied splits contain 18,900 training images (`train.csv`), 5,400 validation images (`validation.csv`) and 2,700 test images (`test.csv`).
+
+```powershell
+.\.venv\Scripts\python.exe model_training\main.py
+```
+
+Training applies random quarter-turn rotations and horizontal and vertical flips to the training images. The default configuration uses Adam, an initial learning rate of 0.001, a batch size of 32 and up to 100 epochs. The scheduler reduces the learning rate when validation loss plateaus. Early stopping uses a patience of 12 epochs.
+
+The script saves the weights with the lowest validation loss and reloads them for the final test. Each run writes the following files to `results/`, replacing earlier files with the same names.
+
+| File | Contents |
+| --- | --- |
+| `model_satelite.pth` | Best weights used by the desktop application |
+| `wyniki_mojego_modelu.json` | Training and validation history plus test loss, accuracy, macro precision, macro recall and macro F1 |
+| `wykres_finalny.png` | Training and validation accuracy and loss by epoch |
+| `confusion_matrix.png` | Test confusion matrix with percentages within each true class |
+| `sample_predictions.png` | Sample test images with their true and predicted classes |
+
+## Build the Windows executable
+
+Use the same Windows x64 environment and model files as for the source application. Install PyInstaller for this step and build from the project root.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install PyInstaller==6.21.0
+.\.venv\Scripts\python.exe -m PyInstaller SatelliteClassifier.spec
+```
+
+The build produces `dist/SatelliteClassifier.exe` with the weights, class map, Qt stylesheet and icons bundled inside. A CUDA-enabled PyTorch build includes the CUDA libraries and produces a larger file. Rebuild the executable after changing the model you want to distribute.
+
+## Source layout
+
+| Path | Purpose |
+| --- | --- |
+| `app_core/` | PySide6 window, image slicing, stylesheet and icons |
+| `model_training/model_builder.py` | Definition of the four-block `SatelliteCNN` with global average pooling |
+| `model_training/main.py` | Training entry point. Uses `data_setup.py` to load images and `engine.py` for training, validation and testing |
+| `model_training/predict.py` | GUI inference. Loads patches through `inference_dataset.py` and returns the predicted class and confidence for each patch |
+| `model_training/utils.py` | Early stopping, training history and evaluation plots |
+| `SatelliteClassifier.spec` | PyInstaller configuration for the single-file build |
 
 ## Author
+
 Krzysztof Proskurnicki

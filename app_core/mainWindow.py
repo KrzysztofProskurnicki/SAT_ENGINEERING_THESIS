@@ -3,10 +3,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from photoSlicer import slice_image, clear_dir
-from modular.predict import predict_patches
+from photoSlicer import PATCH_SIZE, slice_image, clear_dir
+from model_training.predict import predict_patches
 
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, QEvent, QRectF
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor, QImage
 from PySide6.QtWidgets import (
     QApplication,
@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
     QScrollArea,
+    QStyle,
+    QToolTip,
 )
 
 
@@ -38,9 +40,9 @@ CLASS_COLORS = {
 class MainWindow(QMainWindow):
     # main app window
 
-    _STYLESHEET_PATH: Path = Path(__file__).parent / "style.qss"
-    _UTILS_PATH: Path = Path(__file__).parent / "utils"
-    _BASE_DIR: Path = Path(__file__).parent.parent
+    _BASE_DIR: Path = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+    _STYLESHEET_PATH: Path = _BASE_DIR / "app_core" / "style.qss"
+    _UTILS_PATH: Path = _BASE_DIR / "app_core" / "utils"
     _MODEL_PATH: Path = _BASE_DIR / "results" / "model_satelite.pth"
     _LABEL_MAP_PATH: Path = _BASE_DIR / "data" / "label_map.json"
 
@@ -50,6 +52,9 @@ class MainWindow(QMainWindow):
         self.setGeometry(350, 170, 1000, 800)
 
         self._image_file_path: Path | None = None
+        self._patch_predictions: dict[int, dict] = {}
+        self._patch_grid = (0, 0)
+        self._patch_image_size = QSize()
 
         _app = QApplication.instance()
         self._screen_geometry = (
@@ -128,6 +133,7 @@ class MainWindow(QMainWindow):
         self._image_preview = QLabel()
         self._image_preview.setObjectName("ImagePreview")
         self._image_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._image_preview.installEventFilter(self)
         self._image_preview.hide()
         image_layout.addWidget(self._image_preview)
 
@@ -154,6 +160,7 @@ class MainWindow(QMainWindow):
 
         self._btn_save = QPushButton("Save Picture")
         self._btn_save.setObjectName("BtnSave")
+        self._btn_save.setEnabled(False)
         button_layout.addWidget(self._btn_save)
         button_layout.addStretch()
 
@@ -204,6 +211,40 @@ class MainWindow(QMainWindow):
         self._btn_load.clicked.connect(self._load_image)
         self._btn_save.clicked.connect(self._save_image)
 
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self._image_preview and event.type() == QEvent.Type.ToolTip:
+            pixmap = self._image_preview.pixmap()
+            if pixmap is not None and not pixmap.isNull() and self._patch_predictions:
+                image_rect = QStyle.alignedRect(
+                    watched.layoutDirection(), watched.alignment(),
+                    pixmap.deviceIndependentSize().toSize(), watched.contentsRect(),
+                )
+                scale_x = image_rect.width() / self._patch_image_size.width()
+                scale_y = image_rect.height() / self._patch_image_size.height()
+                x = (event.pos().x() - image_rect.x()) / scale_x
+                y = (event.pos().y() - image_rect.y()) / scale_y
+                rows, cols = self._patch_grid
+                if image_rect.contains(event.pos()) and 0 <= x < cols * 64 and 0 <= y < rows * 64:
+                    row, col = int(y // 64), int(x // 64)
+                    prediction = self._patch_predictions.get(row * cols + col)
+                    if prediction is not None:
+                        patch_rect = QRectF(
+                            image_rect.x() + col * 64 * scale_x,
+                            image_rect.y() + row * 64 * scale_y,
+                            64 * scale_x, 64 * scale_y,
+                        ).toAlignedRect()
+                        QToolTip.showText(
+                            event.globalPos(),
+                            f"Class: {prediction['predicted_class']}\n"
+                            f"Probability: {prediction['confidence']:.2%}",
+                            watched, patch_rect,
+                        )
+                        return True
+            QToolTip.hideText()
+            event.ignore()
+            return True
+        return super().eventFilter(watched, event)
+
     # --- slots ---
 
     def _load_image(self) -> None:
@@ -225,6 +266,9 @@ class MainWindow(QMainWindow):
 
         clear_dir()
         self._image_file_path = Path(file_path)
+        self._patch_predictions.clear()
+        self._patch_grid = (0, 0)
+        QToolTip.hideText()
 
         # swap placeholder for the real image
         self._placeholder_icon.hide()
@@ -233,6 +277,7 @@ class MainWindow(QMainWindow):
         self._image_preview.show()
 
         self._image_preview.setPixmap(pixmap)
+        self._btn_save.setEnabled(False)
         self._status_label.setText("Slicing image...")
         QApplication.processEvents()
 
@@ -250,7 +295,7 @@ class MainWindow(QMainWindow):
         )
 
         self._status_label.setText(
-            f"Done — {len(predictions)} patches analyzed."
+            f"Done — {len(predictions)} patches. Hover over the image for details."
         )
 
         # Display colored overlay on the main image preview
@@ -262,27 +307,31 @@ class MainWindow(QMainWindow):
 
     def _draw_overlay(self, original_pixmap: QPixmap, predictions: list[dict],
         grid_rows: int, grid_cols: int) -> None:
+        self._patch_predictions.clear()
+        self._patch_grid = (grid_rows, grid_cols)
+        self._patch_image_size = original_pixmap.size()
         overlay_pixmap = original_pixmap.copy()
+        overlay_pixmap.setDevicePixelRatio(1)
         painter = QPainter(overlay_pixmap)
 
-        patch_size = 64
         for pred in predictions:
-            # Extract patch index from filename: "patch_0042.jpg" -> 42
             filename = pred["filename"]
-            idx = int(filename.replace("patch_", "").replace(".jpg", ""))
+            idx = int(Path(filename).stem.removeprefix("patch_"))
+            self._patch_predictions[idx] = pred
 
             row = idx // grid_cols
             col = idx % grid_cols
-            x = col * patch_size
-            y = row * patch_size
+            x = col * PATCH_SIZE
+            y = row * PATCH_SIZE
 
             color = CLASS_COLORS.get(pred["predicted_class"], QColor(128, 128, 128, 100))
-            painter.fillRect(x, y, patch_size, patch_size, color)
+            painter.fillRect(x, y, PATCH_SIZE, PATCH_SIZE, color)
 
         painter.end()
 
         # Replace the original image with the overlay
         self._image_preview.setPixmap(overlay_pixmap)
+        self._btn_save.setEnabled(bool(predictions))
 
     def _draw_minimap(self, predictions: list[dict],
                       grid_rows: int, grid_cols: int) -> None:
@@ -297,7 +346,7 @@ class MainWindow(QMainWindow):
 
         for pred in predictions:
             filename = pred["filename"]
-            idx = int(filename.replace("patch_", "").replace(".jpg", ""))
+            idx = int(Path(filename).stem.removeprefix("patch_"))
 
             row = idx // grid_cols
             col = idx % grid_cols
@@ -372,8 +421,32 @@ class MainWindow(QMainWindow):
         self._right_column_layout.addStretch()
 
     def _save_image(self) -> None:
-        # TODO: implement saving
-        raise NotImplementedError("Save functionality is not yet implemented.")
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, "Save Picture", f"{self._image_file_path.stem}_classified.png", "PNG (*.png)"
+        )
+        if not file_path:
+            return
+
+        export_pixmap = self._image_preview.pixmap().copy()
+        painter = QPainter(export_pixmap)
+        font = painter.font()
+        font.setPixelSize(12)
+        painter.setFont(font)
+        painter.setPen(Qt.GlobalColor.white)
+        label_background = QColor(0, 0, 0, 170)
+        for index, prediction in self._patch_predictions.items():
+            row, col = divmod(index, self._patch_grid[1])
+            patch_rect = QRectF(col * PATCH_SIZE, row * PATCH_SIZE, PATCH_SIZE, PATCH_SIZE)
+            label = f"{prediction['confidence']:.0%}"
+            label_rect = painter.boundingRect(patch_rect, Qt.AlignmentFlag.AlignCenter, label)
+            painter.fillRect(label_rect.adjusted(-2, -1, 2, 1), label_background)
+            painter.drawText(patch_rect, Qt.AlignmentFlag.AlignCenter, label)
+        painter.end()
+
+        if export_pixmap.save(file_path, "PNG"):
+            self._status_label.setText("Picture saved.")
+        else:
+            self._status_label.setText("Error: could not save the picture.")
 
     def closeEvent(self, event) -> None:
         clear_dir()

@@ -1,12 +1,10 @@
+# Desktop application and inference
 torch==2.11.0
 torchvision==0.26.0
-torchaudio==2.11.0
 PySide6==6.11.1
 Pillow==12.1.1
-opencv-python==5.0.0.93
+
+# Training, evaluation and plots
 numpy==2.4.3
-pandas==3.0.2
-scipy==1.17.1
 scikit-learn==1.8.0
 matplotlib==3.10.8
-seaborn==0.13.2
